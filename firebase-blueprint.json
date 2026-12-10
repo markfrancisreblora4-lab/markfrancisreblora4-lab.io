@@ -1,0 +1,300 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student or administrator profile, academic preferences, and role metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication user ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified user email address."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Student or admin display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "admin"],
+          "description": "Access role for the account."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Account status managed by administrators."
+        },
+        "targetGpa": {
+          "type": "number",
+          "description": "Desired cumulative GPA target (0.00 to 4.00)."
+        },
+        "totalCredits": {
+          "type": "number",
+          "description": "Cached total GPA-eligible credits earned."
+        },
+        "cumulativeGpa": {
+          "type": "number",
+          "description": "Cached cumulative GPA."
+        },
+        "termCount": {
+          "type": "number",
+          "description": "Total number of saved academic terms."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "status",
+        "targetGpa",
+        "totalCredits",
+        "cumulativeGpa",
+        "termCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator registry entry for Firestore RBAC lookups.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "AcademicTerm": {
+      "title": "AcademicTerm",
+      "description": "A single academic semester or quarter containing courses and calculated GPA metrics.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Term label such as Fall 2026."
+        },
+        "orderIndex": {
+          "type": "number",
+          "description": "Chronological ordering index."
+        },
+        "courses": {
+          "type": "array",
+          "description": "Bounded list of up to 20 courses in this term."
+        },
+        "termGpa": {
+          "type": "number"
+        },
+        "totalCredits": {
+          "type": "number"
+        },
+        "qualityPoints": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "orderIndex",
+        "courses",
+        "termGpa",
+        "totalCredits",
+        "qualityPoints",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DatabaseBackup": {
+      "title": "DatabaseBackup",
+      "description": "Point-in-time administrative backup snapshot of user profiles and academic terms.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "userCount": {
+          "type": "number"
+        },
+        "termCount": {
+          "type": "number"
+        },
+        "checksum": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "snapshotUsers": {
+          "type": "array"
+        },
+        "snapshotTerms": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "createdByUid",
+        "createdByEmail",
+        "note",
+        "userCount",
+        "termCount",
+        "checksum",
+        "snapshotUsers",
+        "snapshotTerms",
+        "createdAt"
+      ]
+    },
+    "AdvisorPlan": {
+      "title": "AdvisorPlan",
+      "description": "Saved AI graduation strategy and target GPA roadmap for a student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetGpa": {
+          "type": "number"
+        },
+        "remainingTerms": {
+          "type": "number"
+        },
+        "creditsPerTerm": {
+          "type": "number"
+        },
+        "focusNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "feasibility": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "strategySummary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "termTargets": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "targetGpa",
+        "remainingTerms",
+        "creditsPerTerm",
+        "focusNotes",
+        "feasibility",
+        "strategySummary",
+        "termTargets",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Student and admin user profiles, isolated to owner or verified admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role registry used for RBAC checks."
+    },
+    "/terms/{termId}": {
+      "schema": { "$ref": "#/entities/AcademicTerm" },
+      "description": "Saved academic semesters and course records owned by a user."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/DatabaseBackup" },
+      "description": "Administrative database backup snapshots."
+    },
+    "/advisorPlans/{planId}": {
+      "schema": { "$ref": "#/entities/AdvisorPlan" },
+      "description": "Saved high-reasoning AI Target GPA plans owned by a user."
+    }
+  }
+}

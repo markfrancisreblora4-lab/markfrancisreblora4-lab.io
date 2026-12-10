@@ -1,0 +1,6 @@
+{
+  "name": "Folio GPA — Academic Planner & Ledger",
+  "description": "Calculate semester and cumulative GPAs on a US 4.0 plus/minus scale, save academic history, plan graduation targets with AI reasoning, and manage accounts and database backups.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

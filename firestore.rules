@@ -1,0 +1,272 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'markfr2006@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'displayName', 'role', 'status',
+        'targetGpa', 'totalCredits', 'cumulativeGpa', 'termCount',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'role', 'status',
+        'targetGpa', 'totalCredits', 'cumulativeGpa', 'termCount',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.role in ['student', 'admin']
+      && data.status in ['active', 'suspended']
+      && data.targetGpa is number && data.targetGpa >= 0 && data.targetGpa <= 4
+      && data.totalCredits is number && data.totalCredits >= 0 && data.totalCredits <= 500
+      && data.cumulativeGpa is number && data.cumulativeGpa >= 0 && data.cumulativeGpa <= 4
+      && data.termCount is number && data.termCount >= 0 && data.termCount <= 100
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+      && isValidId(data.grantedBy)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidTerm(data) {
+      return data.keys().hasAll([
+        'id', 'userId', 'name', 'orderIndex', 'courses',
+        'termGpa', 'totalCredits', 'qualityPoints', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'userId', 'name', 'orderIndex', 'courses',
+        'termGpa', 'totalCredits', 'qualityPoints', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.userId)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+      && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 200
+      && data.courses is list && data.courses.size() <= 20
+      && (data.courses.size() == 0 || (
+        data.courses[0] is map
+        && data.courses[0].keys().hasAll(['id', 'code', 'title', 'credits', 'grade', 'includeInGpa', 'isRepeated'])
+        && data.courses[0].keys().hasOnly(['id', 'code', 'title', 'credits', 'grade', 'includeInGpa', 'isRepeated'])
+      ))
+      && data.termGpa is number && data.termGpa >= 0 && data.termGpa <= 4
+      && data.totalCredits is number && data.totalCredits >= 0 && data.totalCredits <= 100
+      && data.qualityPoints is number && data.qualityPoints >= 0 && data.qualityPoints <= 400
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidBackup(data) {
+      return data.keys().hasAll([
+        'id', 'createdByUid', 'createdByEmail', 'note',
+        'userCount', 'termCount', 'checksum', 'snapshotUsers', 'snapshotTerms', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'createdByUid', 'createdByEmail', 'note',
+        'userCount', 'termCount', 'checksum', 'snapshotUsers', 'snapshotTerms', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.createdByUid)
+      && data.createdByEmail is string && data.createdByEmail.size() >= 3 && data.createdByEmail.size() <= 254
+      && data.note is string && data.note.size() <= 300
+      && data.userCount is number && data.userCount >= 0 && data.userCount <= 200
+      && data.termCount is number && data.termCount >= 0 && data.termCount <= 500
+      && data.checksum is string && data.checksum.size() >= 1 && data.checksum.size() <= 128
+      && data.snapshotUsers is list && data.snapshotUsers.size() <= 200
+      && (data.snapshotUsers.size() == 0 || data.snapshotUsers[0] is map)
+      && data.snapshotTerms is list && data.snapshotTerms.size() <= 500
+      && (data.snapshotTerms.size() == 0 || data.snapshotTerms[0] is map)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAdvisorPlan(data) {
+      return data.keys().hasAll([
+        'id', 'userId', 'targetGpa', 'remainingTerms', 'creditsPerTerm',
+        'focusNotes', 'feasibility', 'strategySummary', 'termTargets', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'userId', 'targetGpa', 'remainingTerms', 'creditsPerTerm',
+        'focusNotes', 'feasibility', 'strategySummary', 'termTargets', 'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.userId)
+      && data.targetGpa is number && data.targetGpa >= 0 && data.targetGpa <= 4
+      && data.remainingTerms is number && data.remainingTerms >= 1 && data.remainingTerms <= 16
+      && data.creditsPerTerm is number && data.creditsPerTerm >= 1 && data.creditsPerTerm <= 30
+      && data.focusNotes is string && data.focusNotes.size() <= 500
+      && data.feasibility is string && data.feasibility.size() >= 1 && data.feasibility.size() <= 60
+      && data.strategySummary is string && data.strategySummary.size() >= 1 && data.strategySummary.size() <= 4000
+      && data.termTargets is list && data.termTargets.size() <= 16
+      && (data.termTargets.size() == 0 || data.termTargets[0] is map)
+      && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            userId == request.auth.uid
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'student'
+            && incoming().status == 'active'
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'role', 'status', 'targetGpa',
+            'totalCredits', 'cumulativeGpa', 'termCount', 'updatedAt'
+          ]))
+          ||
+          (isOwner(userId)
+            && existing().status == 'active'
+            && incoming().email == existing().email
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'targetGpa', 'totalCredits',
+              'cumulativeGpa', 'termCount', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /terms/{termId} {
+      allow get: if isSignedIn() && isValidId(termId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(termId)
+        && isValidTerm(incoming())
+        && incoming().id == termId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().userId))
+        && (
+          isAdmin() ||
+          (
+            incoming().userId == request.auth.uid
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(termId)
+        && isValidTerm(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'orderIndex', 'courses', 'termGpa',
+              'totalCredits', 'qualityPoints', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(termId)
+        && (isAdmin() || existing().userId == request.auth.uid);
+    }
+
+    match /backups/{backupId} {
+      allow get: if isValidId(backupId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(backupId)
+        && isAdmin()
+        && isValidBackup(incoming())
+        && incoming().id == backupId
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(backupId) && isAdmin();
+    }
+
+    match /advisorPlans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(planId)
+        && isValidAdvisorPlan(incoming())
+        && incoming().id == planId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if false;
+      allow delete: if isVerifiedUser()
+        && isValidId(planId)
+        && (isAdmin() || existing().userId == request.auth.uid);
+    }
+  }
+}
